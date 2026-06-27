@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile in RushClap",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique identifier for the user" },
+        "name": { "type": "string", "description": "Display name of the user" },
+        "username": { "type": "string", "description": "Handle starting with @" },
+        "email": { "type": "string", "description": "Contact email address" },
+        "avatarUrl": { "type": "string", "description": "URL to profile thumbnail picture" },
+        "bio": { "type": "string", "description": "Short bio description" },
+        "joinedBubbles": { "type": "array", "description": "List of Bubble IDs joined by user" },
+        "createdAt": { "type": "string", "description": "Timestamp when account was created" },
+        "provider": { "type": "string", "enum": ["google", "microsoft", "phone", "guest"] }
+      },
+      "required": ["uid", "name", "username", "email", "avatarUrl", "joinedBubbles", "createdAt", "provider"]
+    },
+    "Bubble": {
+      "title": "Bubble",
+      "description": "A specific community/bubble in RushClap",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "icon": { "type": "string" },
+        "color": { "type": "string" },
+        "memberCount": { "type": "number" }
+      },
+      "required": ["id", "name", "description", "category", "icon", "color", "memberCount"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Feed mural publication post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "bubbleId": { "type": "string" },
+        "bubbleName": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "content": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "bubbleId", "bubbleName", "authorId", "authorName", "authorUsername", "authorAvatar", "content", "likesCount", "likedBy", "commentsCount", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comment inside an specific mural post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "postId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "postId", "authorId", "authorName", "authorUsername", "authorAvatar", "content", "createdAt"]
+    },
+    "Moment": {
+      "title": "Moment",
+      "description": "User shared dynamic vertical/cards stories",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "caption": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "authorId", "authorName", "authorAvatar", "imageUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Users private and public collection profile"
+    },
+    "/bubbles/{bubbleId}": {
+      "schema": "Bubble",
+      "description": "Bubble communities collection"
+    },
+    "/posts/{postId}": {
+      "schema": "Post",
+      "description": "Feed mural posts listing"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Comments nested inside posts"
+    },
+    "/moments/{momentId}": {
+      "schema": "Moment",
+      "description": "Ephemeral or quick media moment cards"
+    }
+  }
+}

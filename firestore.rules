@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives & Gates
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'weslleyreis019@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 1. Users Collection Rules
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId)
+        && incoming().uid == userId
+        && incoming().name is string && incoming().name.size() <= 100
+        && incoming().username is string && incoming().username.size() <= 50
+        && incoming().email is string && incoming().email.size() <= 100
+        && incoming().avatarUrl is string && incoming().avatarUrl.size() <= 500
+        && incoming().joinedBubbles is list
+        && incoming().createdAt is string
+        && incoming().provider in ['google', 'microsoft', 'phone', 'guest'];
+
+      allow update: if (isOwner(userId) || isBootstrappedAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().provider == existing().provider
+        && incoming().name is string && incoming().name.size() <= 100
+        && incoming().username is string && incoming().username.size() <= 50
+        // Protect roles/privileges from self-assignment
+        && (!incoming().keys().hasAny(['role', 'isAdmin']) || isBootstrappedAdmin());
+
+      allow delete: if isBootstrappedAdmin();
+    }
+
+    // 2. Bubble Communities Rules
+    match /bubbles/{bubbleId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(bubbleId)
+        && incoming().id == bubbleId
+        && incoming().name is string && incoming().name.size() <= 100
+        && incoming().description is string && incoming().description.size() <= 500
+        && incoming().category is string
+        && incoming().icon is string
+        && incoming().color is string
+        && incoming().memberCount is number;
+
+      allow update: if isSignedIn()
+        && incoming().id == existing().id
+        && (
+          // Action 1: Join / Leave community (only changes memberCount and creatorId remains same)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['memberCount'])) ||
+          // Action 2: Admin or Creator edit
+          (isBootstrappedAdmin())
+        );
+
+      allow delete: if isBootstrappedAdmin();
+    }
+
+    // 3. Mural Posts Rules
+    match /posts/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(postId)
+        && incoming().id == postId
+        && incoming().authorId == request.auth.uid
+        && incoming().content is string && incoming().content.size() <= 2000
+        && incoming().likesCount == 0
+        && incoming().commentsCount == 0;
+
+      allow update: if isSignedIn()
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Toggle Like (author doesn't change, only likesCount and likedBy)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedBy'])) ||
+          // Action 2: Update Comments count (strictly affects commentsCount)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount'])) ||
+          // Action 3: Edit Post Content (must be author)
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'imageUrl'])) ||
+          isBootstrappedAdmin()
+        );
+
+      allow delete: if isSignedIn() && (existing().authorId == request.auth.uid || isBootstrappedAdmin());
+
+      // Nested comments under posts
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn()
+          && isValidId(commentId)
+          && incoming().id == commentId
+          && incoming().postId == postId
+          && incoming().authorId == request.auth.uid
+          && incoming().content is string && incoming().content.size() <= 1000;
+
+        allow update, delete: if isSignedIn()
+          && (existing().authorId == request.auth.uid || isBootstrappedAdmin());
+      }
+    }
+
+    // 4. Moments Rules
+    match /moments/{momentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(momentId)
+        && incoming().id == momentId
+        && incoming().authorId == request.auth.uid
+        && incoming().imageUrl is string && incoming().imageUrl.size() <= 500;
+
+      allow update, delete: if isSignedIn()
+        && (existing().authorId == request.auth.uid || isBootstrappedAdmin());
+    }
+
+    // 5. Comments Collection Rules (top-level collection compatibility)
+    match /comments/{commentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(commentId)
+        && incoming().id == commentId
+        && incoming().postId is string
+        && incoming().authorId == request.auth.uid
+        && incoming().content is string && incoming().content.size() <= 1000;
+
+      allow update, delete: if isSignedIn()
+        && (existing().authorId == request.auth.uid || isBootstrappedAdmin());
+    }
+  }
+}

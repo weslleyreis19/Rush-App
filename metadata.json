@@ -1,0 +1,6 @@
+{
+  "name": "Rush",
+  "description": "Rede social mobile inovadora baseada em bolhas de interesse (comunidades), mural interativo de momentos e feed dinâmico.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
